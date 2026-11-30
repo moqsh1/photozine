@@ -15,17 +15,6 @@ const LINE = "#d9d0c3";
 
 export type PdfProgress = (done: number, total: number) => void;
 
-function concat(parts: Uint8Array[]): Uint8Array {
-  const total = parts.reduce((sum, part) => sum + part.length, 0);
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const part of parts) {
-    out.set(part, offset);
-    offset += part.length;
-  }
-  return out;
-}
-
 function jpegSize(data: Uint8Array): { w: number; h: number } {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   let i = 2;
@@ -46,17 +35,28 @@ function jpegSize(data: Uint8Array): { w: number; h: number } {
   throw new Error("Could not read a page image.");
 }
 
-/** One JPEG per page, sized in inches. No library, so it runs in the Android web view. */
-export function buildPdf(pages: { jpeg: Uint8Array; widthIn: number; heightIn: number }[]): Uint8Array {
+/** One JPEG per page, sized in inches. The file is many small parts so a long book does not hit the browser's single-buffer limit. */
+export function buildPdf(pages: { jpeg: Uint8Array; widthIn: number; heightIn: number }[]): Blob {
   if (pages.length === 0) throw new Error("There is no page to export.");
   const encoder = new TextEncoder();
-  const objects: Uint8Array[] = [];
-  const add = (body: string | Uint8Array) => {
-    objects.push(typeof body === "string" ? encoder.encode(body) : body);
+  const parts: Uint8Array[] = [encoder.encode("%PDF-1.4\n")];
+  let cursor = parts[0].byteLength;
+  const offsets: number[] = [];
+  const push = (data: Uint8Array) => {
+    parts.push(data);
+    cursor += data.byteLength;
+  };
+  const add = (body: Uint8Array) => {
+    const head = encoder.encode(`${offsets.length + 1} 0 obj\n`);
+    const tail = encoder.encode("\nendobj\n");
+    offsets.push(cursor);
+    push(head);
+    push(body);
+    push(tail);
   };
   const kids = pages.map((_, index) => `${3 + index * 3} 0 R`).join(" ");
-  add("<< /Type /Catalog /Pages 2 0 R >>");
-  add(`<< /Type /Pages /Count ${pages.length} /Kids [${kids}] >>`);
+  add(encoder.encode("<< /Type /Catalog /Pages 2 0 R >>"));
+  add(encoder.encode(`<< /Type /Pages /Count ${pages.length} /Kids [${kids}] >>`));
   pages.forEach((page, index) => {
     const { w, h } = jpegSize(page.jpeg);
     const pageId = 3 + index * 3;
@@ -66,32 +66,27 @@ export function buildPdf(pages: { jpeg: Uint8Array; widthIn: number; heightIn: n
     const heightPt = (page.heightIn * 72).toFixed(2);
     const content = `q ${widthPt} 0 0 ${heightPt} 0 0 cm /Im0 Do Q\n`;
     add(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${widthPt} ${heightPt}] /Contents ${contentId} 0 R /Resources << /XObject << /Im0 ${imageId} 0 R >> >> >>`,
+      encoder.encode(
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${widthPt} ${heightPt}] /Contents ${contentId} 0 R /Resources << /XObject << /Im0 ${imageId} 0 R >> >> >>`,
+      ),
     );
-    add(`<< /Length ${encoder.encode(content).length} >>\nstream\n${content}endstream`);
+    add(encoder.encode(`<< /Length ${encoder.encode(content).length} >>\nstream\n${content}endstream`));
     const header = encoder.encode(
       `<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${page.jpeg.length + 1} >>\nstream\n`,
     );
     const footer = encoder.encode("\nendstream");
-    add(concat([header, page.jpeg, footer]));
-  });
-
-  const chunks: Uint8Array[] = [encoder.encode("%PDF-1.4\n")];
-  let cursor = chunks[0].length;
-  const offsets = [0];
-  objects.forEach((body, index) => {
-    const head = encoder.encode(`${index + 1} 0 obj\n`);
-    const tail = encoder.encode("\nendobj\n");
-    offsets.push(cursor);
-    chunks.push(head, body, tail);
-    cursor += head.length + body.length + tail.length;
+    const image = new Uint8Array(header.byteLength + page.jpeg.byteLength + footer.byteLength);
+    image.set(header, 0);
+    image.set(page.jpeg, header.byteLength);
+    image.set(footer, header.byteLength + page.jpeg.byteLength);
+    add(image);
   });
   const xrefAt = cursor;
-  let xref = `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  for (let i = 1; i < offsets.length; i += 1) xref += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
-  xref += `trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefAt}\n%%EOF`;
-  chunks.push(encoder.encode(xref));
-  return concat(chunks);
+  let xref = `xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) xref += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  xref += `trailer << /Size ${offsets.length + 1} /Root 1 0 R >>\nstartxref\n${xrefAt}\n%%EOF`;
+  parts.push(encoder.encode(xref));
+  return new Blob(parts as BlobPart[], { type: "application/pdf" });
 }
 
 async function loadBitmap(id: string): Promise<ImageBitmap | null> {
@@ -257,8 +252,5 @@ export async function renderBookPdf(book: Book, pages: Page[], photos: Photo[], 
     });
   }
   onProgress?.(pages.length, pages.length);
-  const bytes = buildPdf(rendered);
-  const copy = new ArrayBuffer(bytes.byteLength);
-  new Uint8Array(copy).set(bytes);
-  return new Blob([copy], { type: "application/pdf" });
+  return buildPdf(rendered);
 }

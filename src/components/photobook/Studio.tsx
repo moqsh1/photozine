@@ -62,6 +62,7 @@ export function Studio() {
   }
   const [exportOpen, setExportOpen] = useState(false);
   const [exportMode, setExportMode] = useState<ExportMode>("current");
+  const [pdfSplit, setPdfSplit] = useState<"complete" | "parts">("complete");
   const [picked, setPicked] = useState<string[]>([]);
   const [exportNote, setExportNote] = useState("");
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
@@ -466,18 +467,63 @@ export function Studio() {
       await ensureDriveOriginals(ids, (done, total) => {
         setExportNote(done >= total ? `Drawing page 1 of ${pages.length}` : `Full photos ${done} of ${total}`);
       });
-      const blob = await renderBookPdf(snapshot(), pages, book.photos, (done, total) => {
-        setExportNote(done >= total ? "PDF ready." : `Drawing page ${done + 1} of ${total}`);
-      });
-      pdfBlob.current = blob;
-      const url = URL.createObjectURL(blob);
-      setPdfUrl((current) => {
-        if (current) URL.revokeObjectURL(current);
-        return url;
-      });
-      setExportNote("PDF ready. Tap Save PDF. On Android, tap Share and send it to Files or Drive.");
+      const groups: Page[][] = [];
+      const size = pdfSplit === "parts" ? 100 : pages.length;
+      for (let start = 0; start < pages.length; start += size) groups.push(pages.slice(start, start + size));
+      let drawn = 0;
+      const saved: string[] = [];
+      for (let group = 0; group < groups.length; group += 1) {
+        const slice = groups[group];
+        const blob = await renderBookPdf(snapshot(), slice, book.photos, (done, total) => {
+          const at = drawn + Math.min(done + 1, total);
+          setExportNote(
+            groups.length > 1
+              ? `Part ${group + 1} of ${groups.length}: drawing page ${at} of ${pages.length}`
+              : done >= total
+                ? "PDF ready."
+                : `Drawing page ${done + 1} of ${total}`,
+          );
+        });
+        drawn += slice.length;
+        const from = book.pages.findIndex((item) => item.id === slice[0]?.id) + 1;
+        const to = book.pages.findIndex((item) => item.id === slice[slice.length - 1]?.id) + 1;
+        const name = groups.length === 1 ? pdfFilename(book.title) : pdfFilename(book.title).replace(/\.pdf$/i, `-p${from}-${to}.pdf`);
+        if (groups.length === 1) {
+          pdfBlob.current = blob;
+          const url = URL.createObjectURL(blob);
+          setPdfUrl((current) => {
+            if (current) URL.revokeObjectURL(current);
+            return url;
+          });
+          setExportNote("PDF ready. Tap Save PDF. On Android, tap Share and send it to Files or Drive.");
+        } else {
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = name;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 120_000);
+          saved.push(name);
+          await new Promise((resolve) => window.setTimeout(resolve, 500));
+        }
+      }
+      if (saved.length > 0) {
+        pdfBlob.current = null;
+        setPdfUrl((current) => {
+          if (current) URL.revokeObjectURL(current);
+          return null;
+        });
+        setExportNote(`Started ${saved.length} PDFs. Allow multiple downloads if the browser asks.`);
+      }
     } catch (error) {
-      setExportNote(error instanceof Error ? error.message : "Could not make the PDF.");
+      const message = error instanceof Error ? error.message : "Could not make the PDF.";
+      setExportNote(
+        /supported range|Invalid array buffer|allocation/i.test(message)
+          ? "This book is too big for one PDF in this browser. Choose Every 100 pages, then download again."
+          : message,
+      );
     } finally {
       book.setPreparingPrint(false);
     }
@@ -1072,6 +1118,29 @@ export function Studio() {
                   {label}
                 </label>
               ))}
+            </fieldset>
+            <fieldset className="mt-4 grid gap-2">
+              <legend className="text-sm text-muted">PDF file</legend>
+              <label className="flex min-h-11 items-center gap-3 text-sm">
+                <input
+                  type="radio"
+                  name="pdf-split"
+                  className="size-4 accent-accent"
+                  checked={pdfSplit === "complete"}
+                  onChange={() => setPdfSplit("complete")}
+                />
+                Complete PDF
+              </label>
+              <label className="flex min-h-11 items-center gap-3 text-sm">
+                <input
+                  type="radio"
+                  name="pdf-split"
+                  className="size-4 accent-accent"
+                  checked={pdfSplit === "parts"}
+                  onChange={() => setPdfSplit("parts")}
+                />
+                Every 100 pages
+              </label>
             </fieldset>
             {exportMode === "selected" && (
               <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Pages to export">
