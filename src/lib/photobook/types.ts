@@ -12,7 +12,11 @@ export type LayoutId =
   | "three-banner"
   | "three-base"
   | "three-cols"
-  | "four";
+  | "four"
+  | "six-tall"
+  | "six-wide"
+  | "eight-tall"
+  | "eight-wide";
 
 export type Slot = {
   photoId: string | null;

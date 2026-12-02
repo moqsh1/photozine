@@ -2,7 +2,7 @@ import { memo, useEffect, useState, type ReactNode } from "react";
 import * as Slider from "@radix-ui/react-slider";
 import { ChevronLeft, ChevronRight, ClipboardPaste, Copy, Plus, RotateCw, Scissors, Trash2 } from "lucide-react";
 import { ADJUST_FIELDS, type Adjust } from "@/lib/photobook/adjust";
-import { LAYOUTS, LAYOUT_BY_ID, layoutsForPage } from "@/lib/photobook/layouts";
+import { LAYOUTS, LAYOUT_BY_ID, layoutsForSheet } from "@/lib/photobook/layouts";
 import {
   LIMITS,
   pageInches,
@@ -78,7 +78,8 @@ type InspectorProps = {
 
 export const Inspector = memo(function Inspector(props: InspectorProps) {
   const size = pageInches(props.sheet, props.orientation);
-  const relatedLayouts = layoutsForPage(props.page);
+  const offered = layoutsForSheet(props.sheet, props.orientation);
+  const relatedLayouts = props.page && !offered.includes(props.page.layout) ? [...offered, props.page.layout] : offered;
   const [spot, setSpot] = useState(String(props.pageIndex + 1));
   const [dateDraft, setDateDraft] = useState(props.dateIso);
   useEffect(() => {
@@ -104,7 +105,7 @@ export const Inspector = memo(function Inspector(props: InspectorProps) {
           {size.w} × {size.h} in · {props.page ? LAYOUT_BY_ID[props.page.layout].slots : 0} frames
           {props.pageSelected ? " · Page selected" : ""}
         </p>
-        <div className="mt-1.5 flex gap-1" role="group" aria-label="Page layout">
+        <div className="mt-1.5 flex flex-wrap gap-1" role="group" aria-label="Page layout">
           {LAYOUTS.filter((layout) => relatedLayouts.includes(layout.id)).map((layout) => {
             const active = props.page?.layout === layout.id;
             return (
@@ -389,7 +390,11 @@ export const Inspector = memo(function Inspector(props: InspectorProps) {
             </button>
           ))}
         </div>
-        <p className="mt-2 text-sm text-muted">8×12 and 12×18 use the same layouts. The larger sheet is for a bigger print.</p>
+        <p className="mt-2 text-sm text-muted">
+          {props.sheet === "12x18"
+            ? "12×18 and 18×12 keep the usual layouts, and add Six and Eight photos on a page."
+            : "Full, Stack, Banner, Base, and Grid. These stay the same on an 8×12 book."}
+        </p>
         <InchSlider
           className="mt-4"
           label="Page margin"

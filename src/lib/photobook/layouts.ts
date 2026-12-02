@@ -1,4 +1,4 @@
-import { clamp, emptySlot, LIMITS, type Density, type LayoutId, type Page, type Slot } from "@/lib/photobook/types";
+import { clamp, emptySlot, LIMITS, type Density, type LayoutId, type Orientation, type Page, type Sheet, type Slot } from "@/lib/photobook/types";
 import { captionForDate } from "@/lib/photobook/date";
 import { readAdjust } from "@/lib/photobook/adjust";
 
@@ -11,6 +11,16 @@ export type LayoutDef = {
   slots: number;
   areas: Area[];
 };
+
+function grid(cols: number, rows: number): Area[] {
+  const areas: Area[] = [];
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      areas.push({ x: col / cols, y: row / rows, w: 1 / cols, h: 1 / rows });
+    }
+  }
+  return areas;
+}
 
 export const LAYOUTS: LayoutDef[] = [
   {
@@ -103,6 +113,34 @@ export const LAYOUTS: LayoutDef[] = [
       { x: 0.5, y: 0.5, w: 0.5, h: 0.5 },
     ],
   },
+  {
+    id: "six-tall",
+    name: "Six",
+    hint: "Two columns, three rows",
+    slots: 6,
+    areas: grid(2, 3),
+  },
+  {
+    id: "six-wide",
+    name: "Six",
+    hint: "Three columns, two rows",
+    slots: 6,
+    areas: grid(3, 2),
+  },
+  {
+    id: "eight-tall",
+    name: "Eight",
+    hint: "Two columns, four rows",
+    slots: 8,
+    areas: grid(2, 4),
+  },
+  {
+    id: "eight-wide",
+    name: "Eight",
+    hint: "Four columns, two rows",
+    slots: 8,
+    areas: grid(4, 2),
+  },
 ];
 
 export const LAYOUT_BY_ID: Record<LayoutId, LayoutDef> = Object.fromEntries(
@@ -184,14 +222,11 @@ export function splitAxis(layoutId: LayoutId): "x" | "y" | null {
   return null;
 }
 
-export function layoutsForPage(page: { layout: LayoutId; slots: { photoId: string | null }[] } | null): LayoutId[] {
-  const shown: LayoutId[] = ["one", "two-rows", "three-banner", "three-base", "four"];
-  if (!page) return shown;
-  const filled = page.slots.filter((slot) => slot.photoId).length;
-  const count = filled || LAYOUT_BY_ID[page.layout].slots;
-  const related = shown.filter((id) => LAYOUT_BY_ID[id].slots === count);
-  if (shown.includes(page.layout) && !related.includes(page.layout)) related.unshift(page.layout);
-  return related.length > 0 ? related : shown;
+const CLASSIC_LAYOUTS: LayoutId[] = ["one", "two-rows", "three-banner", "three-base", "four"];
+
+export function layoutsForSheet(sheet: Sheet, orientation: Orientation): LayoutId[] {
+  if (sheet !== "12x18") return CLASSIC_LAYOUTS;
+  return orientation === "portrait" ? [...CLASSIC_LAYOUTS, "six-tall", "eight-tall"] : [...CLASSIC_LAYOUTS, "six-wide", "eight-wide"];
 }
 
 export function defaultLayout(count: Density): LayoutId {

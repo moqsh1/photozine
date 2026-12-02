@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { layoutsForSheet } from "@/lib/photobook/layouts";
 import type { LayoutId, Orientation, Sheet } from "@/lib/photobook/types";
 import { cn } from "@/lib/cn";
 
@@ -39,7 +40,6 @@ type MenuBarProps = {
   orientation: Orientation;
   sheet: Sheet;
   onPageSize: (sheet: Sheet, orientation: Orientation) => void;
-  pageSlots: number;
   density: 1 | 2 | 3 | 4;
   onDensity: (density: 1 | 2 | 3 | 4) => void;
   busy: boolean;
@@ -54,9 +54,11 @@ const LAYOUTS: { id: LayoutId; label: string }[] = [
   { id: "three-banner", label: "Banner" },
   { id: "three-base", label: "Base" },
   { id: "four", label: "Grid" },
+  { id: "six-tall", label: "Six" },
+  { id: "six-wide", label: "Six" },
+  { id: "eight-tall", label: "Eight" },
+  { id: "eight-wide", label: "Eight" },
 ];
-
-const LAYOUT_SLOTS: Record<string, number> = { one: 1, "two-cols": 2, "two-rows": 2, "three-banner": 3, "three-base": 3, four: 4 };
 
 export function MenuBar(props: MenuBarProps) {
   const [open, setOpen] = useState<string | null>(null);
@@ -95,7 +97,7 @@ export function MenuBar(props: MenuBarProps) {
     },
     {
       name: "Layout",
-      items: LAYOUTS.filter((layout) => props.pageSlots === 0 || layout.id === props.layout || LAYOUT_SLOTS[layout.id] === props.pageSlots).map((layout) => ({
+      items: LAYOUTS.filter((layout) => layoutsForSheet(props.sheet, props.orientation).includes(layout.id) || layout.id === "two-cols" && props.sheet !== "12x18" || layout.id === props.layout).map((layout) => ({
         label: layout.label,
         active: props.layout === layout.id,
         onClick: () => props.onLayout(layout.id),

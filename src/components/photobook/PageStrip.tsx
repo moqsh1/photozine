@@ -8,14 +8,22 @@ import { cn } from "@/lib/cn";
 
 const PAGE_MIME = "application/x-folio-page";
 
-const LAYOUT_FILTERS: { id: "all" | LayoutId; label: string }[] = [
+const LAYOUT_FILTERS: { id: "all" | "six" | "eight" | LayoutId; label: string }[] = [
   { id: "all", label: "All" },
   { id: "one", label: "Full" },
   { id: "two-rows", label: "Stack" },
   { id: "three-banner", label: "Banner" },
   { id: "three-base", label: "Base" },
   { id: "four", label: "Grid" },
+  { id: "six", label: "Six" },
+  { id: "eight", label: "Eight" },
 ];
+
+function layoutGroup(layout: LayoutId) {
+  if (layout === "six-tall" || layout === "six-wide") return "six";
+  if (layout === "eight-tall" || layout === "eight-wide") return "eight";
+  return layout;
+}
 
 type PageStripProps = {
   pages: Page[];
@@ -79,9 +87,14 @@ export const PageStrip = memo(function PageStrip({
   const [overPage, setOverPage] = useState<string | null>(null);
   const [layoutFilter, setLayoutFilter] = useState<(typeof LAYOUT_FILTERS)[number]["id"]>("all");
   const layoutCount = new Map<string, number>();
-  for (const page of pages) layoutCount.set(page.layout, (layoutCount.get(page.layout) ?? 0) + 1);
+  for (const page of pages) {
+    const group = layoutGroup(page.layout);
+    layoutCount.set(group, (layoutCount.get(group) ?? 0) + 1);
+    layoutCount.set(page.layout, (layoutCount.get(page.layout) ?? 0) + 1);
+  }
+  const filters = LAYOUT_FILTERS.filter((filter) => filter.id !== "six" && filter.id !== "eight" || (layoutCount.get(filter.id) ?? 0) > 0 || sheet === "12x18");
   const visible = pages.flatMap((page, index) =>
-    layoutFilter === "all" || page.layout === layoutFilter ? [{ page, number: index + 1 }] : [],
+    layoutFilter === "all" || layoutGroup(page.layout) === layoutFilter || page.layout === layoutFilter ? [{ page, number: index + 1 }] : [],
   );
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -91,7 +104,7 @@ export const PageStrip = memo(function PageStrip({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex flex-wrap gap-1 px-2 pt-2" role="group" aria-label="Show pages by layout">
-        {LAYOUT_FILTERS.map((filter) => (
+        {filters.map((filter) => (
           <button
             key={filter.id}
             type="button"
