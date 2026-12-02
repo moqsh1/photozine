@@ -2,15 +2,16 @@ import { memo, useEffect, useState, type ReactNode } from "react";
 import * as Slider from "@radix-ui/react-slider";
 import { ChevronLeft, ChevronRight, ClipboardPaste, Copy, Plus, RotateCw, Scissors, Trash2 } from "lucide-react";
 import { ADJUST_FIELDS, type Adjust } from "@/lib/photobook/adjust";
-import { LAYOUTS, LAYOUT_BY_ID } from "@/lib/photobook/layouts";
+import { LAYOUTS, LAYOUT_BY_ID, layoutsForPage } from "@/lib/photobook/layouts";
 import {
   LIMITS,
-  PAGE_INCHES,
+  pageInches,
   type Density,
   type LayoutId,
   type Orientation,
   type Page,
   type Photo,
+  type Sheet,
 } from "@/lib/photobook/types";
 import { cn } from "@/lib/cn";
 
@@ -19,6 +20,7 @@ type InspectorProps = {
   pageCount: number;
   pageIndex: number;
   orientation: Orientation;
+  sheet: Sheet;
   marginIn: number;
   gapIn: number;
   captionIn: number;
@@ -55,6 +57,7 @@ type InspectorProps = {
   onGap: (value: number) => void;
   onCaptionSize: (value: number) => void;
   onOrientation: (orientation: Orientation) => void;
+  onPageSize: (sheet: Sheet, orientation: Orientation) => void;
   onDensity: (density: Density) => void;
   onAddPage: () => void;
   onDuplicate: () => void;
@@ -74,7 +77,8 @@ type InspectorProps = {
 };
 
 export const Inspector = memo(function Inspector(props: InspectorProps) {
-  const size = PAGE_INCHES[props.orientation];
+  const size = pageInches(props.sheet, props.orientation);
+  const relatedLayouts = layoutsForPage(props.page);
   const [spot, setSpot] = useState(String(props.pageIndex + 1));
   const [dateDraft, setDateDraft] = useState(props.dateIso);
   useEffect(() => {
@@ -100,14 +104,8 @@ export const Inspector = memo(function Inspector(props: InspectorProps) {
           {size.w} × {size.h} in · {props.page ? LAYOUT_BY_ID[props.page.layout].slots : 0} frames
           {props.pageSelected ? " · Page selected" : ""}
         </p>
-        <button type="button" className={cn("btn mt-1.5 w-full", props.pageSelected ? "btn-ink" : "btn-quiet")} onClick={props.onSelectPage}>
-          Select page
-        </button>
-        <button type="button" className="btn btn-quiet mt-1 w-full" onClick={props.onClearPageCaptions} disabled={!props.page}>
-          Clear page captions
-        </button>
         <div className="mt-1.5 flex gap-1" role="group" aria-label="Page layout">
-          {LAYOUTS.filter((layout) => layout.id !== "three-feature" && layout.id !== "three-cols" && layout.id !== "half").map((layout) => {
+          {LAYOUTS.filter((layout) => relatedLayouts.includes(layout.id)).map((layout) => {
             const active = props.page?.layout === layout.id;
             return (
               <button
@@ -127,6 +125,12 @@ export const Inspector = memo(function Inspector(props: InspectorProps) {
             );
           })}
         </div>
+        <button type="button" className={cn("btn mt-1.5 w-full", props.pageSelected ? "btn-ink" : "btn-quiet")} onClick={props.onSelectPage}>
+          Select page
+        </button>
+        <button type="button" className="btn btn-quiet mt-1 w-full" onClick={props.onClearPageCaptions} disabled={!props.page}>
+          Clear page captions
+        </button>
         <button type="button" className="btn btn-quiet mt-1.5 w-full" onClick={props.onGridStack} disabled={!props.canGridStack}>
           Two pages: stack + grid
         </button>
@@ -365,25 +369,27 @@ export const Inspector = memo(function Inspector(props: InspectorProps) {
 
       <section className="border-t border-line px-4 py-4">
         <h2 className="font-serif text-xl">Book</h2>
-        <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="Page orientation">
-          <button
-            type="button"
-            className={cn("btn", props.orientation === "landscape" ? "btn-ink" : "btn-quiet")}
-            aria-pressed={props.orientation === "landscape"}
-            onClick={() => props.onOrientation("landscape")}
-          >
-            12 × 8
-          </button>
-          <button
-            type="button"
-            className={cn("btn", props.orientation === "portrait" ? "btn-ink" : "btn-quiet")}
-            aria-pressed={props.orientation === "portrait"}
-            onClick={() => props.onOrientation("portrait")}
-          >
-            8 × 12
-          </button>
+        <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="Page size">
+          {(
+            [
+              ["8x12", "landscape", "12 × 8"],
+              ["8x12", "portrait", "8 × 12"],
+              ["12x18", "landscape", "18 × 12"],
+              ["12x18", "portrait", "12 × 18"],
+            ] as const
+          ).map(([sheet, orientation, label]) => (
+            <button
+              key={label}
+              type="button"
+              className={cn("btn", props.sheet === sheet && props.orientation === orientation ? "btn-ink" : "btn-quiet")}
+              aria-pressed={props.sheet === sheet && props.orientation === orientation}
+              onClick={() => props.onPageSize(sheet, orientation)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-        <p className="mt-2 text-sm text-muted">Same sheet, turned. Both are an 8×12 photobook.</p>
+        <p className="mt-2 text-sm text-muted">8×12 and 12×18 use the same layouts. The larger sheet is for a bigger print.</p>
         <InchSlider
           className="mt-4"
           label="Page margin"

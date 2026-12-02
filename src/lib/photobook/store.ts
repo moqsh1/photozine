@@ -33,6 +33,7 @@ import {
   type Orientation,
   type Page,
   type Photo,
+  type Sheet,
   type Slot,
 } from "@/lib/photobook/types";
 
@@ -47,6 +48,7 @@ type BookState = {
   fullUrls: Record<string, string>;
   title: string;
   orientation: Orientation;
+  sheet: Sheet;
   marginIn: number;
   gapIn: number;
   captionIn: number;
@@ -65,6 +67,7 @@ type BookState = {
   backfillDates: () => Promise<void>;
   setTitle: (title: string) => void;
   setOrientation: (orientation: Orientation) => void;
+  setPageSize: (sheet: Sheet, orientation: Orientation) => void;
   setMargin: (marginIn: number) => void;
   setGap: (gapIn: number) => void;
   setCaptionSize: (captionIn: number) => void;
@@ -145,6 +148,7 @@ function snapshot(s: BookState): Book {
   return {
     title: s.title,
     orientation: s.orientation,
+    sheet: s.sheet,
     marginIn: s.marginIn,
     gapIn: s.gapIn,
     captionIn: s.captionIn,
@@ -157,6 +161,7 @@ function defaultBook(): Book {
   return {
     title: "Untitled book",
     orientation: "landscape",
+    sheet: "8x12",
     marginIn: 0.4,
     gapIn: 0.12,
     captionIn: 0.2,
@@ -181,6 +186,7 @@ function sanitizeBook(raw: Book | null): Book {
   return {
     title: typeof raw.title === "string" && raw.title.trim() ? raw.title.slice(0, 80) : base.title,
     orientation: raw.orientation === "portrait" ? "portrait" : "landscape",
+    sheet: raw.sheet === "12x18" ? "12x18" : "8x12",
     marginIn: clamp(Number(raw.marginIn) || base.marginIn, 0, 1.25),
     gapIn: clamp(Number(raw.gapIn) || base.gapIn, 0.04, 0.45),
     captionIn: clamp(Number(raw.captionIn) || base.captionIn, 0.2, 0.7),
@@ -372,6 +378,7 @@ function restoreBook(book: Book) {
   useBook.setState({
     title: book.title,
     orientation: book.orientation,
+    sheet: book.sheet,
     marginIn: book.marginIn,
     gapIn: book.gapIn,
     captionIn: book.captionIn,
@@ -589,6 +596,7 @@ export const useBook = create<BookState>((set, get) => {
   fullUrls: {},
   title: seed.title,
   orientation: seed.orientation,
+  sheet: seed.sheet,
   marginIn: seed.marginIn,
   gapIn: seed.gapIn,
   captionIn: seed.captionIn,
@@ -720,6 +728,10 @@ export const useBook = create<BookState>((set, get) => {
   },
   setOrientation: (orientation) => {
     set({ orientation });
+    persistLater();
+  },
+  setPageSize: (sheet, orientation) => {
+    set({ sheet, orientation });
     persistLater();
   },
   setMargin: (marginIn) => {

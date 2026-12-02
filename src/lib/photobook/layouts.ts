@@ -184,6 +184,16 @@ export function splitAxis(layoutId: LayoutId): "x" | "y" | null {
   return null;
 }
 
+export function layoutsForPage(page: { layout: LayoutId; slots: { photoId: string | null }[] } | null): LayoutId[] {
+  const shown: LayoutId[] = ["one", "two-rows", "three-banner", "three-base", "four"];
+  if (!page) return shown;
+  const filled = page.slots.filter((slot) => slot.photoId).length;
+  const count = filled || LAYOUT_BY_ID[page.layout].slots;
+  const related = shown.filter((id) => LAYOUT_BY_ID[id].slots === count);
+  if (shown.includes(page.layout) && !related.includes(page.layout)) related.unshift(page.layout);
+  return related.length > 0 ? related : shown;
+}
+
 export function defaultLayout(count: Density): LayoutId {
   return DENSITY_LAYOUT[count];
 }

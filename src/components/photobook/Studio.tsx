@@ -15,7 +15,7 @@ import { renderBookPdf } from "@/lib/photobook/pdf";
 import { buildProjectFile, pdfFilename, projectFilename, readProjectFile } from "@/lib/photobook/project";
 import { linkSyncFolder, reloadSyncFolder, syncFolderName, syncSupported } from "@/lib/photobook/sync";
 import { onBookCloud, useBook } from "@/lib/photobook/store";
-import { MAX_PHOTOS, PAGE_INCHES, type Book, type Page } from "@/lib/photobook/types";
+import { MAX_PHOTOS, pageInches, type Book, type Page } from "@/lib/photobook/types";
 import { cn } from "@/lib/cn";
 
 type ConfirmKind = "pages" | "photos" | "load" | null;
@@ -251,7 +251,7 @@ export function Studio() {
   const looseCount = book.photos.filter((photo) => !placedSignature.split("|").includes(photo.id)).length;
   const page = book.pages.find((item) => item.id === book.activePageId) ?? book.pages[0] ?? null;
   const pageIndex = page ? Math.max(0, book.pages.findIndex((item) => item.id === page.id)) : 0;
-  const inches = PAGE_INCHES[book.orientation];
+  const inches = pageInches(book.sheet, book.orientation);
   const fitted = fitSheet(stage.w, stage.h, inches.w / inches.h);
   const slotIndex = book.selectedSlot;
   const slot = page && slotIndex != null ? page.slots[slotIndex] : null;
@@ -262,6 +262,7 @@ export function Studio() {
     return {
       title: book.title,
       orientation: book.orientation,
+      sheet: book.sheet,
       marginIn: book.marginIn,
       gapIn: book.gapIn,
       captionIn: book.captionIn,
@@ -490,12 +491,12 @@ export function Studio() {
         const name = groups.length === 1 ? pdfFilename(book.title) : pdfFilename(book.title).replace(/\.pdf$/i, `-p${from}-${to}.pdf`);
         if (groups.length === 1) {
           pdfBlob.current = blob;
-          const url = URL.createObjectURL(blob);
+          const how = await deliverFile(blob, name);
           setPdfUrl((current) => {
             if (current) URL.revokeObjectURL(current);
-            return url;
+            return null;
           });
-          setExportNote("PDF ready. Tap Save PDF. On Android, tap Share and send it to Files or Drive.");
+          setExportNote(how === "cancelled" ? "Export cancelled." : how === "shared" ? "PDF exported." : "PDF exported.");
         } else {
           const url = URL.createObjectURL(blob);
           const link = document.createElement("a");
@@ -640,6 +641,7 @@ export function Studio() {
       pageCount={Math.max(1, book.pages.length)}
       pageIndex={pageIndex}
       orientation={book.orientation}
+                    sheet={book.sheet}
       marginIn={book.marginIn}
       gapIn={book.gapIn}
       captionIn={book.captionIn}
@@ -686,6 +688,7 @@ export function Studio() {
       onGap={book.setGap}
       onCaptionSize={book.setCaptionSize}
       onOrientation={book.setOrientation}
+      onPageSize={book.setPageSize}
       onDensity={book.setDensity}
       onAddPage={book.addPage}
       onDuplicate={book.duplicatePage}
@@ -826,7 +829,9 @@ export function Studio() {
         onPaste={book.pasteSlot}
         onClearSlot={() => page && slotIndex != null && book.clearSlot(page.id, slotIndex)}
         orientation={book.orientation}
-        onOrientation={book.setOrientation}
+                    sheet={book.sheet}
+        onPageSize={book.setPageSize}
+        pageSlots={page ? page.slots.filter((slot) => slot.photoId).length || page.slots.length : 0}
         density={book.density}
         onDensity={book.setDensity}
         busy={book.preparingPrint || !book.ready || book.importing != null}
@@ -872,6 +877,7 @@ export function Studio() {
                 pages={book.pages}
                 activePageId={page?.id ?? null}
                 orientation={book.orientation}
+                    sheet={book.sheet}
                 marginIn={book.marginIn}
                 gapIn={book.gapIn}
                 captionIn={book.captionIn}
@@ -943,6 +949,7 @@ export function Studio() {
                   <PageSheet
                     page={page}
                     orientation={book.orientation}
+                    sheet={book.sheet}
                     marginIn={book.marginIn}
                     gapIn={book.gapIn}
                     captionIn={book.captionIn}
@@ -1077,6 +1084,7 @@ export function Studio() {
                   <PageSheet
                     page={item}
                     orientation={book.orientation}
+                    sheet={book.sheet}
                     marginIn={book.marginIn}
                     gapIn={book.gapIn}
                     captionIn={book.captionIn}
@@ -1169,18 +1177,8 @@ export function Studio() {
             )}
             <div className="mt-5 grid gap-2">
               <button type="button" className="btn btn-primary" onClick={() => void onMakePdf()} disabled={book.preparingPrint}>
-                {book.preparingPrint ? "Making PDF…" : "Download PDF"}
+                {book.preparingPrint ? "Making PDF…" : "Export PDF"}
               </button>
-              {pdfUrl && (
-                <a className="btn btn-ink no-underline" href={pdfUrl} download={pdfFilename(book.title)}>
-                  Save PDF
-                </a>
-              )}
-              {pdfUrl && (
-                <button type="button" className="btn btn-quiet" onClick={() => void onSharePdf()}>
-                  Share
-                </button>
-              )}
               <button type="button" className="btn btn-quiet" onClick={() => void onSystemPrint()} disabled={book.preparingPrint}>
                 Printer dialog
               </button>

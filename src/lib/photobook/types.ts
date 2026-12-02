@@ -1,6 +1,7 @@
 import type { Adjust } from "@/lib/photobook/adjust";
 
 export type Orientation = "landscape" | "portrait";
+export type Sheet = "8x12" | "12x18";
 export type Density = 1 | 2 | 3 | 4;
 export type LayoutId =
   | "one"
@@ -40,6 +41,7 @@ export type Page = {
 export type Book = {
   title: string;
   orientation: Orientation;
+  sheet: Sheet;
   marginIn: number;
   gapIn: number;
   captionIn: number;
@@ -63,6 +65,12 @@ export const PAGE_INCHES: Record<Orientation, { w: number; h: number }> = {
   landscape: { w: 12, h: 8 },
   portrait: { w: 8, h: 12 },
 };
+
+export function pageInches(sheet: Sheet, orientation: Orientation) {
+  const long = sheet === "12x18" ? 18 : 12;
+  const short = sheet === "12x18" ? 12 : 8;
+  return orientation === "portrait" ? { w: short, h: long } : { w: long, h: short };
+}
 
 export const LIMITS = {
   margin: { min: 0, max: 1.25, step: 0.05 },

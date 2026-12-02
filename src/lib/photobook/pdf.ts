@@ -3,7 +3,7 @@ import { imageBox, orientedSize } from "@/lib/photobook/crop";
 import { isHindiDate, visibleCaption } from "@/lib/photobook/date";
 import { pageFrameRects } from "@/lib/photobook/geometry";
 import { getBlob } from "@/lib/photobook/db";
-import { PAGE_INCHES, type Book, type Page, type Photo } from "@/lib/photobook/types";
+import { pageInches, type Book, type Page, type Photo } from "@/lib/photobook/types";
 
 const DPI = 300;
 const JPEG_QUALITY = 1;
@@ -105,7 +105,7 @@ async function drawPage(
   book: Book,
   photos: Map<string, Photo>,
 ): Promise<Uint8Array> {
-  const inches = PAGE_INCHES[book.orientation];
+  const inches = pageInches(book.sheet, book.orientation);
   const width = Math.round(inches.w * DPI);
   const height = Math.round(inches.h * DPI);
   const canvas = document.createElement("canvas");
@@ -240,7 +240,7 @@ export async function renderBookPdf(book: Book, pages: Page[], photos: Photo[], 
   if (typeof document === "undefined") throw new Error("PDF export needs a browser.");
   if (document.fonts?.ready) await document.fonts.ready;
   const photoById = new Map(photos.map((photo) => [photo.id, photo]));
-  const inches = PAGE_INCHES[book.orientation];
+  const inches = pageInches(book.sheet, book.orientation);
   const rendered: { jpeg: Uint8Array; widthIn: number; heightIn: number }[] = [];
   for (let index = 0; index < pages.length; index += 1) {
     onProgress?.(index, pages.length);

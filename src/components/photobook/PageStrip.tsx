@@ -3,7 +3,7 @@ import { GripVertical, Lock, LockOpen } from "lucide-react";
 import { adjustFilter } from "@/lib/photobook/adjust";
 import { PHOTO_MIME, SLOT_MIME } from "@/components/photobook/PageSheet";
 import { pageFrameRects, rectToPercent } from "@/lib/photobook/geometry";
-import { PAGE_INCHES, type LayoutId, type Orientation, type Page, type Photo } from "@/lib/photobook/types";
+import { pageInches, type LayoutId, type Orientation, type Page, type Photo, type Sheet } from "@/lib/photobook/types";
 import { cn } from "@/lib/cn";
 
 const PAGE_MIME = "application/x-folio-page";
@@ -21,6 +21,7 @@ type PageStripProps = {
   pages: Page[];
   activePageId: string | null;
   orientation: Orientation;
+  sheet: Sheet;
   marginIn: number;
   gapIn: number;
   captionIn: number;
@@ -49,6 +50,7 @@ export const PageStrip = memo(function PageStrip({
   pages,
   activePageId,
   orientation,
+  sheet,
   marginIn,
   gapIn,
   captionIn,
@@ -72,7 +74,7 @@ export const PageStrip = memo(function PageStrip({
   onToggleLift,
   onLift,
 }: PageStripProps) {
-  const ratio = PAGE_INCHES[orientation];
+  const ratio = pageInches(sheet, orientation);
   const [overPhoto, setOverPhoto] = useState<string | null>(null);
   const [overPage, setOverPage] = useState<string | null>(null);
   const [layoutFilter, setLayoutFilter] = useState<(typeof LAYOUT_FILTERS)[number]["id"]>("all");

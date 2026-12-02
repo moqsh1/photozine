@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { LayoutId, Orientation } from "@/lib/photobook/types";
+import type { LayoutId, Orientation, Sheet } from "@/lib/photobook/types";
 import { cn } from "@/lib/cn";
 
 type Item = {
@@ -37,7 +37,9 @@ type MenuBarProps = {
   onPaste: () => void;
   onClearSlot: () => void;
   orientation: Orientation;
-  onOrientation: (orientation: Orientation) => void;
+  sheet: Sheet;
+  onPageSize: (sheet: Sheet, orientation: Orientation) => void;
+  pageSlots: number;
   density: 1 | 2 | 3 | 4;
   onDensity: (density: 1 | 2 | 3 | 4) => void;
   busy: boolean;
@@ -53,6 +55,8 @@ const LAYOUTS: { id: LayoutId; label: string }[] = [
   { id: "three-base", label: "Base" },
   { id: "four", label: "Grid" },
 ];
+
+const LAYOUT_SLOTS: Record<string, number> = { one: 1, "two-cols": 2, "two-rows": 2, "three-banner": 3, "three-base": 3, four: 4 };
 
 export function MenuBar(props: MenuBarProps) {
   const [open, setOpen] = useState<string | null>(null);
@@ -91,7 +95,7 @@ export function MenuBar(props: MenuBarProps) {
     },
     {
       name: "Layout",
-      items: LAYOUTS.map((layout) => ({
+      items: LAYOUTS.filter((layout) => props.pageSlots === 0 || layout.id === props.layout || LAYOUT_SLOTS[layout.id] === props.pageSlots).map((layout) => ({
         label: layout.label,
         active: props.layout === layout.id,
         onClick: () => props.onLayout(layout.id),
@@ -112,8 +116,10 @@ export function MenuBar(props: MenuBarProps) {
     {
       name: "Book",
       items: [
-        { label: "12 × 8", active: props.orientation === "landscape", onClick: () => props.onOrientation("landscape") },
-        { label: "8 × 12", active: props.orientation === "portrait", onClick: () => props.onOrientation("portrait") },
+        { label: "12 × 8", active: props.sheet === "8x12" && props.orientation === "landscape", onClick: () => props.onPageSize("8x12", "landscape") },
+        { label: "8 × 12", active: props.sheet === "8x12" && props.orientation === "portrait", onClick: () => props.onPageSize("8x12", "portrait") },
+        { label: "18 × 12", active: props.sheet === "12x18" && props.orientation === "landscape", onClick: () => props.onPageSize("12x18", "landscape") },
+        { label: "12 × 18", active: props.sheet === "12x18" && props.orientation === "portrait", onClick: () => props.onPageSize("12x18", "portrait") },
         { label: "1 photo per new page", active: props.density === 1, onClick: () => props.onDensity(1) },
         { label: "2 photos per new page", active: props.density === 2, onClick: () => props.onDensity(2) },
         { label: "3 photos per new page", active: props.density === 3, onClick: () => props.onDensity(3) },

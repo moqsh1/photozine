@@ -4,7 +4,7 @@ import { adjustFilter, vignetteStrength } from "@/lib/photobook/adjust";
 import { imageBox, orientedSize, placedImageStyle } from "@/lib/photobook/crop";
 import { isHindiDate, visibleCaption } from "@/lib/photobook/date";
 import { pageFrameRects, rectToPercent } from "@/lib/photobook/geometry";
-import { PAGE_INCHES, type Orientation, type Page, type Photo, type Slot } from "@/lib/photobook/types";
+import { pageInches, type Orientation, type Page, type Photo, type Sheet, type Slot } from "@/lib/photobook/types";
 import { cn } from "@/lib/cn";
 
 const PHOTO_MIME = "application/x-folio-photo";
@@ -13,6 +13,7 @@ const SLOT_MIME = "application/x-folio-slot";
 type PageSheetProps = {
   page: Page;
   orientation: Orientation;
+  sheet: Sheet;
   marginIn: number;
   gapIn: number;
   captionIn: number;
@@ -35,6 +36,7 @@ type PageSheetProps = {
 export function PageSheet({
   page,
   orientation,
+  sheet,
   marginIn,
   gapIn,
   captionIn,
@@ -53,7 +55,7 @@ export function PageSheet({
   onImport,
   onToggleLock,
 }: PageSheetProps) {
-  const inches = PAGE_INCHES[orientation];
+  const inches = pageInches(sheet, orientation);
   const [hot, setHot] = useState<number | null>(null);
   const rects = pageFrameRects(
     page.layout,
