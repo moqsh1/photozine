@@ -12,9 +12,16 @@ export type LayoutId =
   | "three-banner"
   | "three-base"
   | "three-cols"
+  | "three-rows"
   | "four"
+  | "five-tall"
+  | "five-wide"
+  | "five-hero-tall"
+  | "five-hero-wide"
   | "six-tall"
   | "six-wide"
+  | "seven-tall"
+  | "seven-wide"
   | "eight-tall"
   | "eight-wide";
 

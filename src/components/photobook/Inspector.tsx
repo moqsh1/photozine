@@ -105,7 +105,7 @@ export const Inspector = memo(function Inspector(props: InspectorProps) {
           {size.w} × {size.h} in · {props.page ? LAYOUT_BY_ID[props.page.layout].slots : 0} frames
           {props.pageSelected ? " · Page selected" : ""}
         </p>
-        <div className="mt-1.5 flex flex-wrap gap-1" role="group" aria-label="Page layout">
+        <div className="mt-1.5 grid grid-cols-4 gap-1" role="group" aria-label="Page layout">
           {LAYOUTS.filter((layout) => relatedLayouts.includes(layout.id)).map((layout) => {
             const active = props.page?.layout === layout.id;
             return (
@@ -116,7 +116,7 @@ export const Inspector = memo(function Inspector(props: InspectorProps) {
                 aria-label={layout.hint}
                 onClick={() => props.onLayout(layout.id)}
                 className={cn(
-                  "flex min-h-8 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-sm px-0.5 py-1",
+                  "flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-sm px-0.5 py-1",
                   active ? "bg-ink text-page" : "bg-caption text-ink",
                 )}
               >
@@ -392,7 +392,7 @@ export const Inspector = memo(function Inspector(props: InspectorProps) {
         </div>
         <p className="mt-2 text-sm text-muted">
           {props.sheet === "12x18"
-            ? "12×18 and 18×12 keep the usual layouts, and add Six and Eight photos on a page."
+            ? "12×18 and 18×12 keep the usual layouts, and add ways to place 2 through 8 photos."
             : "Full, Stack, Banner, Base, and Grid. These stay the same on an 8×12 book."}
         </p>
         <InchSlider

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { layoutsForSheet } from "@/lib/photobook/layouts";
+import { LAYOUT_BY_ID, layoutsForSheet } from "@/lib/photobook/layouts";
 import type { LayoutId, Orientation, Sheet } from "@/lib/photobook/types";
 import { cn } from "@/lib/cn";
 
@@ -47,18 +47,7 @@ type MenuBarProps = {
   onTogglePane: (key: string) => void;
 };
 
-const LAYOUTS: { id: LayoutId; label: string }[] = [
-  { id: "one", label: "Full" },
-  { id: "two-cols", label: "Pair" },
-  { id: "two-rows", label: "Stack" },
-  { id: "three-banner", label: "Banner" },
-  { id: "three-base", label: "Base" },
-  { id: "four", label: "Grid" },
-  { id: "six-tall", label: "Six" },
-  { id: "six-wide", label: "Six" },
-  { id: "eight-tall", label: "Eight" },
-  { id: "eight-wide", label: "Eight" },
-];
+const CLASSIC_MENU: LayoutId[] = ["one", "two-cols", "two-rows", "three-banner", "three-base", "four"];
 
 export function MenuBar(props: MenuBarProps) {
   const [open, setOpen] = useState<string | null>(null);
@@ -97,11 +86,13 @@ export function MenuBar(props: MenuBarProps) {
     },
     {
       name: "Layout",
-      items: LAYOUTS.filter((layout) => layoutsForSheet(props.sheet, props.orientation).includes(layout.id) || layout.id === "two-cols" && props.sheet !== "12x18" || layout.id === props.layout).map((layout) => ({
-        label: layout.label,
-        active: props.layout === layout.id,
-        onClick: () => props.onLayout(layout.id),
-      })),
+      items: (props.sheet === "12x18" ? layoutsForSheet(props.sheet, props.orientation) : CLASSIC_MENU)
+        .concat(props.layout && !(props.sheet === "12x18" ? layoutsForSheet(props.sheet, props.orientation) : CLASSIC_MENU).includes(props.layout) ? [props.layout] : [])
+        .map((id) => ({
+          label: LAYOUT_BY_ID[id].name,
+          active: props.layout === id,
+          onClick: () => props.onLayout(id),
+        })),
     },
     {
       name: "Photo",

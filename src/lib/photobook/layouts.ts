@@ -12,14 +12,19 @@ export type LayoutDef = {
   areas: Area[];
 };
 
-function grid(cols: number, rows: number): Area[] {
+function rowsOf(counts: number[]): Area[] {
+  const band = 1 / counts.length;
   const areas: Area[] = [];
-  for (let row = 0; row < rows; row += 1) {
-    for (let col = 0; col < cols; col += 1) {
-      areas.push({ x: col / cols, y: row / rows, w: 1 / cols, h: 1 / rows });
+  counts.forEach((count, row) => {
+    for (let col = 0; col < count; col += 1) {
+      areas.push({ x: col / count, y: row * band, w: 1 / count, h: band });
     }
-  }
+  });
   return areas;
+}
+
+function grid(cols: number, rows: number): Area[] {
+  return rowsOf(Array.from({ length: rows }, () => cols));
 }
 
 export const LAYOUTS: LayoutDef[] = [
@@ -92,7 +97,7 @@ export const LAYOUTS: LayoutDef[] = [
   },
   {
     id: "three-cols",
-    name: "Columns",
+    name: "3 cols",
     hint: "Three columns",
     slots: 3,
     areas: [
@@ -114,6 +119,53 @@ export const LAYOUTS: LayoutDef[] = [
     ],
   },
   {
+    id: "three-rows",
+    name: "3 rows",
+    hint: "Three photographs stacked",
+    slots: 3,
+    areas: grid(1, 3),
+  },
+  {
+    id: "five-tall",
+    name: "2+3",
+    hint: "Two photos over three",
+    slots: 5,
+    areas: rowsOf([2, 3]),
+  },
+  {
+    id: "five-wide",
+    name: "3+2",
+    hint: "Three photos over two",
+    slots: 5,
+    areas: rowsOf([3, 2]),
+  },
+  {
+    id: "five-hero-tall",
+    name: "1+4",
+    hint: "One wide photo over four",
+    slots: 5,
+    areas: [
+      { x: 0, y: 0, w: 1, h: 0.42 },
+      { x: 0, y: 0.42, w: 0.5, h: 0.29 },
+      { x: 0.5, y: 0.42, w: 0.5, h: 0.29 },
+      { x: 0, y: 0.71, w: 0.5, h: 0.29 },
+      { x: 0.5, y: 0.71, w: 0.5, h: 0.29 },
+    ],
+  },
+  {
+    id: "five-hero-wide",
+    name: "1|4",
+    hint: "One tall photo beside four",
+    slots: 5,
+    areas: [
+      { x: 0, y: 0, w: 0.5, h: 1 },
+      { x: 0.5, y: 0, w: 0.25, h: 0.5 },
+      { x: 0.75, y: 0, w: 0.25, h: 0.5 },
+      { x: 0.5, y: 0.5, w: 0.25, h: 0.5 },
+      { x: 0.75, y: 0.5, w: 0.25, h: 0.5 },
+    ],
+  },
+  {
     id: "six-tall",
     name: "Six",
     hint: "Two columns, three rows",
@@ -126,6 +178,20 @@ export const LAYOUTS: LayoutDef[] = [
     hint: "Three columns, two rows",
     slots: 6,
     areas: grid(3, 2),
+  },
+  {
+    id: "seven-tall",
+    name: "2+3+2",
+    hint: "Two, then three, then two",
+    slots: 7,
+    areas: rowsOf([2, 3, 2]),
+  },
+  {
+    id: "seven-wide",
+    name: "4+3",
+    hint: "Four photos over three",
+    slots: 7,
+    areas: rowsOf([4, 3]),
   },
   {
     id: "eight-tall",
@@ -226,7 +292,36 @@ const CLASSIC_LAYOUTS: LayoutId[] = ["one", "two-rows", "three-banner", "three-b
 
 export function layoutsForSheet(sheet: Sheet, orientation: Orientation): LayoutId[] {
   if (sheet !== "12x18") return CLASSIC_LAYOUTS;
-  return orientation === "portrait" ? [...CLASSIC_LAYOUTS, "six-tall", "eight-tall"] : [...CLASSIC_LAYOUTS, "six-wide", "eight-wide"];
+  if (orientation === "portrait") {
+    return [
+      "one",
+      "two-rows",
+      "two-cols",
+      "three-banner",
+      "three-base",
+      "three-rows",
+      "four",
+      "five-tall",
+      "five-hero-tall",
+      "six-tall",
+      "seven-tall",
+      "eight-tall",
+    ];
+  }
+  return [
+    "one",
+    "two-rows",
+    "two-cols",
+    "three-banner",
+    "three-base",
+    "three-cols",
+    "four",
+    "five-wide",
+    "five-hero-wide",
+    "six-wide",
+    "seven-wide",
+    "eight-wide",
+  ];
 }
 
 export function defaultLayout(count: Density): LayoutId {

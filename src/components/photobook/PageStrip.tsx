@@ -8,19 +8,23 @@ import { cn } from "@/lib/cn";
 
 const PAGE_MIME = "application/x-folio-page";
 
-const LAYOUT_FILTERS: { id: "all" | "six" | "eight" | LayoutId; label: string }[] = [
+const LAYOUT_FILTERS: { id: "all" | "five" | "six" | "seven" | "eight" | LayoutId; label: string }[] = [
   { id: "all", label: "All" },
   { id: "one", label: "Full" },
   { id: "two-rows", label: "Stack" },
   { id: "three-banner", label: "Banner" },
   { id: "three-base", label: "Base" },
   { id: "four", label: "Grid" },
+  { id: "five", label: "Five" },
   { id: "six", label: "Six" },
+  { id: "seven", label: "Seven" },
   { id: "eight", label: "Eight" },
 ];
 
 function layoutGroup(layout: LayoutId) {
+  if (layout === "five-tall" || layout === "five-wide" || layout === "five-hero-tall" || layout === "five-hero-wide") return "five";
   if (layout === "six-tall" || layout === "six-wide") return "six";
+  if (layout === "seven-tall" || layout === "seven-wide") return "seven";
   if (layout === "eight-tall" || layout === "eight-wide") return "eight";
   return layout;
 }
@@ -92,7 +96,12 @@ export const PageStrip = memo(function PageStrip({
     layoutCount.set(group, (layoutCount.get(group) ?? 0) + 1);
     layoutCount.set(page.layout, (layoutCount.get(page.layout) ?? 0) + 1);
   }
-  const filters = LAYOUT_FILTERS.filter((filter) => filter.id !== "six" && filter.id !== "eight" || (layoutCount.get(filter.id) ?? 0) > 0 || sheet === "12x18");
+  const filters = LAYOUT_FILTERS.filter(
+    (filter) =>
+      (filter.id !== "five" && filter.id !== "six" && filter.id !== "seven" && filter.id !== "eight") ||
+      (layoutCount.get(filter.id) ?? 0) > 0 ||
+      sheet === "12x18",
+  );
   const visible = pages.flatMap((page, index) =>
     layoutFilter === "all" || layoutGroup(page.layout) === layoutFilter || page.layout === layoutFilter ? [{ page, number: index + 1 }] : [],
   );
