@@ -82,3 +82,68 @@ export function adjustFilter(adjust: Adjust | undefined): string | undefined {
 export function vignetteStrength(adjust: Adjust | undefined): number {
   return Math.max(0, Math.min(100, adjust?.vignette ?? 0)) / 100;
 }
+
+function percentile(sorted: number[], p: number) {
+  const index = Math.min(sorted.length - 1, Math.max(0, Math.round((sorted.length - 1) * p)));
+  return sorted[index] ?? 0;
+}
+
+/** A gentle iPhone-style auto correction from the photo itself. */
+export async function suggestAdjust(blob: Blob): Promise<Adjust> {
+  const next = emptyAdjust();
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const size = 48;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return next;
+    ctx.drawImage(bitmap, 0, 0, size, size);
+    const pixels = ctx.getImageData(0, 0, size, size).data;
+    const lights: number[] = [];
+    let red = 0;
+    let green = 0;
+    let blue = 0;
+    let sat = 0;
+    const count = pixels.length / 4;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const r = pixels[i] / 255;
+      const g = pixels[i + 1] / 255;
+      const b = pixels[i + 2] / 255;
+      lights.push(0.2126 * r + 0.7152 * g + 0.0722 * b);
+      red += r;
+      green += g;
+      blue += b;
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      sat += max === 0 ? 0 : (max - min) / max;
+    }
+    lights.sort((a, b) => a - b);
+    const shadow = percentile(lights, 0.08);
+    const mid = percentile(lights, 0.5);
+    const high = percentile(lights, 0.92);
+    const spread = high - shadow;
+    red /= count;
+    green /= count;
+    blue /= count;
+    sat /= count;
+    next.exposure = clamp((0.5 - mid) * 90, -40, 40);
+    next.brightness = clamp((0.48 - mid) * 40, -25, 25);
+    next.brilliance = clamp((0.46 - mid) * 35 + (0.22 - sat) * 20, -30, 30);
+    next.shadows = clamp(shadow < 0.08 ? (0.1 - shadow) * 280 : shadow > 0.2 ? (0.16 - shadow) * 120 : 0, -40, 50);
+    next.highlights = clamp(high > 0.9 ? (0.88 - high) * 220 : (0.82 - high) * 40, -45, 20);
+    next.contrast = clamp(spread < 0.62 ? (0.72 - spread) * 90 : (0.78 - spread) * 30, -20, 35);
+    next.blackPoint = clamp(shadow > 0.14 ? (shadow - 0.1) * 140 : 0, 0, 30);
+    next.vibrance = clamp((0.28 - sat) * 90, -15, 35);
+    next.saturation = clamp((0.22 - sat) * 30, -10, 18);
+    next.warmth = clamp((blue - red) * 45, -25, 25);
+    next.tint = clamp(((red + blue) / 2 - green) * 35, -20, 20);
+    next.sharpness = 16;
+    next.definition = 12;
+    for (const field of ADJUST_FIELDS) next[field.key] = Math.round(clamp(next[field.key], field.min, field.max));
+    return next;
+  } finally {
+    bitmap.close();
+  }
+}

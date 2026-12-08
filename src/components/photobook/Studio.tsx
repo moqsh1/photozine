@@ -674,6 +674,10 @@ export function Studio() {
       onAdjust={(patch) => page && slotIndex != null && book.setSlotAdjust(page.id, slotIndex, patch)}
       onApplyAdjust={() => page && slot && book.applyAdjustToPhotos(pickedPhotos, slot.adjust)}
       onResetAdjust={() => page && slotIndex != null && book.setSlotAdjust(page.id, slotIndex, emptyAdjust())}
+      onAutoFix={() => void book.autoFixAdjust()}
+      onCopyAdjust={book.copyAdjust}
+      onPasteAdjust={book.pasteAdjust}
+      canPasteAdjust={book.adjustClip != null}
       onResetCrop={() =>
         page && slotIndex != null && book.setSlotCrop(page.id, slotIndex, { zoom: 1, panX: 0, panY: 0 })
       }
@@ -831,7 +835,6 @@ export function Studio() {
         orientation={book.orientation}
                     sheet={book.sheet}
         onPageSize={book.setPageSize}
-        pageSlots={page ? page.slots.filter((slot) => slot.photoId).length || page.slots.length : 0}
         density={book.density}
         onDensity={book.setDensity}
         busy={book.preparingPrint || !book.ready || book.importing != null}

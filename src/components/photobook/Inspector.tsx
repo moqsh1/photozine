@@ -45,6 +45,10 @@ type InspectorProps = {
   onAdjust: (patch: Partial<Adjust>) => void;
   onApplyAdjust: () => void;
   onResetAdjust: () => void;
+  onAutoFix: () => void;
+  onCopyAdjust: () => void;
+  onPasteAdjust: () => void;
+  canPasteAdjust: boolean;
   onResetCrop: () => void;
   onCenter: () => void;
   onRotate: () => void;
@@ -448,6 +452,17 @@ export const Inspector = memo(function Inspector(props: InspectorProps) {
         <section className="border-t border-line px-4 py-4">
           <h2 className="font-serif text-xl">Adjust</h2>
           <p className="mt-1 text-sm text-muted">Same controls as the iPhone Photos app.</p>
+          <button type="button" className="btn btn-ink mt-3 w-full" onClick={props.onAutoFix}>
+            Auto fix
+          </button>
+          <div className="mt-2 grid grid-cols-2 gap-1">
+            <button type="button" className="btn btn-quiet" onClick={props.onCopyAdjust}>
+              Copy adjustment
+            </button>
+            <button type="button" className="btn btn-quiet" onClick={props.onPasteAdjust} disabled={!props.canPasteAdjust}>
+              Paste adjustment
+            </button>
+          </div>
           {ADJUST_FIELDS.map((field) => (
             <InchSlider
               key={field.key}

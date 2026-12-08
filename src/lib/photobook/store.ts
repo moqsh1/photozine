@@ -1,11 +1,12 @@
 import { create } from "zustand";
-import { mergeAdjust, readAdjust, type Adjust } from "@/lib/photobook/adjust";
+import { emptyAdjust, mergeAdjust, readAdjust, suggestAdjust, type Adjust } from "@/lib/photobook/adjust";
 import { captionForDate, dateFromName, formatHindiDate, readTakenAt, stampToIso } from "@/lib/photobook/date";
 import { decodeImage, measureImage, prettyName } from "@/lib/photobook/decode";
 import { pullNewerBook, queueFolderSync } from "@/lib/photobook/sync";
 import {
   deletePhotoRecord,
   getBlob,
+  getThumbBlob,
   listThumbIds,
   loadBook,
   loadLibrary,
@@ -58,6 +59,7 @@ type BookState = {
   selectedSlot: number | null;
   placingId: string | null;
   clipboard: Slot | null;
+  adjustClip: Adjust | null;
   canUndo: boolean;
   canRedo: boolean;
   restorePoints: { id: string; at: number; photos: number; pages: number }[];
@@ -119,6 +121,9 @@ type BookState = {
   setSlotCrop: (pageId: string, index: number, crop: Partial<Pick<Slot, "zoom" | "panX" | "panY">>) => void;
   setSlotAdjust: (pageId: string, index: number, patch: Partial<Adjust>) => void;
   applyAdjustToPhotos: (ids: string[], adjust: Adjust | undefined) => void;
+  copyAdjust: () => void;
+  pasteAdjust: () => void;
+  autoFixAdjust: () => Promise<void>;
   rotateSlot: (pageId: string, index: number) => void;
   deletePhoto: (id: string) => Promise<void>;
   deletePhotos: (ids: string[]) => Promise<void>;
@@ -606,6 +611,7 @@ export const useBook = create<BookState>((set, get) => {
   selectedSlot: 0,
   placingId: null,
   clipboard: null,
+  adjustClip: null,
   canUndo: false,
   canRedo: false,
   restorePoints: [],
@@ -1805,6 +1811,47 @@ export const useBook = create<BookState>((set, get) => {
       })),
     });
     persistLater();
+  },
+  copyAdjust: () => {
+    const slot = selectedFrame(get());
+    if (!slot?.photoId) return;
+    set({ adjustClip: { ...(slot.adjust ?? emptyAdjust()) } });
+    flash("Adjustment copied.");
+  },
+  pasteAdjust: () => {
+    const clip = get().adjustClip;
+    const pageId = get().activePageId;
+    const index = get().selectedSlot;
+    if (!clip || !pageId || index == null) return;
+    if (pageIsLocked(get().pages, pageId)) {
+      flash("This page is locked.");
+      return;
+    }
+    get().setSlotAdjust(pageId, index, clip);
+    flash("Adjustment pasted.");
+  },
+  autoFixAdjust: async () => {
+    const slot = selectedFrame(get());
+    const pageId = get().activePageId;
+    const index = get().selectedSlot;
+    if (!slot?.photoId || !pageId || index == null) return;
+    if (pageIsLocked(get().pages, pageId)) {
+      flash("This page is locked.");
+      return;
+    }
+    flash("Auto fixing…");
+    const blob = (await getThumbBlob(slot.photoId)) ?? (await getBlob(slot.photoId));
+    if (!blob) {
+      flash("Could not read this photo.");
+      return;
+    }
+    try {
+      const adjust = await suggestAdjust(blob);
+      get().setSlotAdjust(pageId, index, adjust);
+      flash("Auto fix applied.");
+    } catch {
+      flash("Could not auto fix this photo.");
+    }
   },
   rotateSlot: (pageId, index) => {
     if (pageIsLocked(get().pages, pageId)) {
